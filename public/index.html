@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Time Shooter SWAT</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <link rel="stylesheet" href="TemplateData/style.css?v=10">
+    <script>
+      // Mock standard game ad SDKs to prevent the game from getting stuck waiting for callbacks
+      window.gdsdk = { 
+        AdType: { Rewarded: 'rewarded', Interstitial: 'interstitial', Display: 'display' },
+        showAd: function(){ return Promise.resolve(); }, 
+        showBanner: function(){ return Promise.resolve(); }, 
+        preloadAd: function(){ return Promise.resolve(); } 
+      };
+      window.CrazyGames = { SDK: { game: { gameplayStart: function(){}, gameplayStop: function(){} }, ad: { requestAd: function(){} } } };
+      window.PokiSDK = { init: function(){ return Promise.resolve(); }, commercialBreak: function(){ return Promise.resolve(); }, rewardedBreak: function(){ return Promise.resolve(); }, gameLoadingStart: function(){}, gameLoadingFinished: function(){}, gameplayStart: function(){}, gameplayStop: function(){} };
+    </script>
+    <style>
+      /* Aggressively hide Adinplay and other ad overlays */
+      iframe[src*="adinplay"], 
+      div[id*="adinplay"],
+      div[class*="adinplay"],
+      div[id^="ad-"],
+      div[class^="ad-"] {
+        display: none !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        visibility: hidden !important;
+        width: 0 !important;
+        height: 0 !important;
+        z-index: -9999 !important;
+        position: absolute !important;
+        top: -9999px !important;
+      }
+      /* Hide any direct children of body that aren't the game container or loading screen */
+      body > div:not(#unity-container):not(#loading-cover) {
+        display: none !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+    </style>
+  </head>
+  <body class="dark">
+    <div id="unity-container" class="unity-desktop">
+      <canvas id="unity-canvas"></canvas>
+    </div>
+    <div id="loading-cover">
+      <div id="unity-loading-bar">
+
+        <div id="unity-progress-bar-empty" style="display: none;">
+          <div id="unity-progress-bar-full"></div>
+        </div>
+        <div class="spinner"></div>
+      </div>
+    </div>
+    <div id="unity-fullscreen-button" style="display: none;"></div>
+    <script>
+      const hideFullScreenButton = "1";
+      const buildUrl = "Build";
+      const loaderUrl = buildUrl + "/UnityLoader.js";
+      const config = {
+        dataUrl: buildUrl + "/TimeShooter3_GD.data.unityweb",
+        frameworkUrl: buildUrl + "/TimeShooter3_GD.framework.js.unityweb",
+        codeUrl: buildUrl + "/TimeShooter3_GD.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "GoGoMan",
+        productName: "Time Shooter SWAT",
+        productVersion: "0.03",
+      };
+
+      const container = document.querySelector("#unity-container");
+      const canvas = document.querySelector("#unity-canvas");
+      const loadingCover = document.querySelector("#loading-cover");
+      const progressBarEmpty = document.querySelector("#unity-progress-bar-empty");
+      const progressBarFull = document.querySelector("#unity-progress-bar-full");
+      const fullscreenButton = document.querySelector("#unity-fullscreen-button");
+      const spinner = document.querySelector('.spinner');
+
+      const canFullscreen = (function() {
+        for (const key of [
+            'exitFullscreen',
+            'webkitExitFullscreen',
+            'webkitCancelFullScreen',
+            'mozCancelFullScreen',
+            'msExitFullscreen',
+          ]) {
+          if (key in document) {
+            return true;
+          }
+        }
+        return false;
+      }());
+
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+        container.className = "unity-mobile";
+        config.devicePixelRatio = 1;
+      }
+      container.style.background = "url('ts3.jpg?v=2') center / cover";
+      canvas.style.opacity = "0"; // Hide canvas during internal Unity splash screen
+      loadingCover.style.display = "";
+
+      const script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = () => {
+        createUnityInstance(canvas, config, (progress) => {
+          spinner.style.display = "none";
+          progressBarEmpty.style.display = "";
+          progressBarFull.style.width = `${100 * progress}%`;
+        }).then((unityInstance) => {
+          loadingCover.style.display = "none";
+          // Wait 4.5 seconds for the internal Unity splash screen to finish playing in the hidden canvas
+          setTimeout(() => {
+            canvas.style.transition = "opacity 0.5s ease";
+            canvas.style.opacity = "1";
+          }, 4500);
+          if (canFullscreen) {
+            if (!hideFullScreenButton) {
+              fullscreenButton.style.display = "";
+            }
+            fullscreenButton.onclick = () => {
+              unityInstance.SetFullscreen(1);
+            };
+          }
+        }).catch((message) => {
+          alert(message);
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
